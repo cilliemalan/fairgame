@@ -25,7 +25,7 @@ static int next_enabled(uint8_t mask, int from)
 }
 
 void cycle_init(cycle_t *c, uint32_t turn_ms, uint32_t warn_ms,
-                uint32_t flash_period_ms, uint32_t flash_on_ms)
+                uint32_t flash_period_ms)
 {
     if (turn_ms == 0) {
         turn_ms = 1;
@@ -39,10 +39,10 @@ void cycle_init(cycle_t *c, uint32_t turn_ms, uint32_t warn_ms,
     c->turn_ms = turn_ms;
     c->warn_ms = warn_ms;
     c->flash_period_ms = flash_period_ms;
-    c->flash_on_ms = flash_on_ms;
     c->current = CYCLE_NONE;
     c->elapsed_ms = 0;
     c->enabled = 0;
+    c->flashes = 0;
 }
 
 cycle_output_t cycle_update(cycle_t *c, uint8_t enabled, uint32_t dt_ms)
@@ -73,13 +73,15 @@ cycle_output_t cycle_update(cycle_t *c, uint8_t enabled, uint32_t dt_ms)
         }
     }
     c->enabled = enabled;
+    if (c->elapsed_ms == 0) {
+        c->flashes = 0; /* fresh turn */
+    }
 
     cycle_output_t out = {
         .current = c->current,
         .next = CYCLE_NONE,
         .warning = false,
         .flash = false,
-        .show = c->current,
     };
 
     if (count >= 2) {
@@ -87,10 +89,11 @@ cycle_output_t cycle_update(cycle_t *c, uint8_t enabled, uint32_t dt_ms)
         uint32_t warn_start = c->turn_ms - c->warn_ms;
         if (c->warn_ms > 0 && c->elapsed_ms >= warn_start) {
             out.warning = true;
-            uint32_t into = (c->elapsed_ms - warn_start) % c->flash_period_ms;
-            if (into < c->flash_on_ms) {
+            /* One flash at the start of each period of the warning window. */
+            uint32_t due = (c->elapsed_ms - warn_start) / c->flash_period_ms + 1;
+            if (due > c->flashes) {
+                c->flashes = due;
                 out.flash = true;
-                out.show = out.next;
             }
         }
     }

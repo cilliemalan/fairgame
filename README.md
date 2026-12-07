@@ -12,8 +12,9 @@ take turns on the light: red, green, blue and yellow.
 | One         | That colour, steadily |
 | Two or more | Cycles red → green → blue → yellow (skipping colours that are off), 5 minutes each |
 
-- For the last 10 seconds of a turn the light flashes the next colour once a
-  second, then crossfades to it.
+- For the last 10 seconds of a turn the light jumps to the next colour once a
+  second and ramps back to the current colour over that second, then
+  crossfades to the next colour.
 - Switching off the colour that is currently showing moves straight to the
   next colour, which gets a full turn.
 - Switching other colours on or off does not disturb the current turn.

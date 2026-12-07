@@ -127,12 +127,12 @@ void app_main(void)
     vTaskDelay(pdMS_TO_TICKS(20)); /* let the pull-ups settle before the first read */
 
     cycle_t cycle;
-    cycle_init(&cycle, TURN_MS, WARNING_MS, FLASH_PERIOD_MS, FLASH_ON_MS);
+    cycle_init(&cycle, TURN_MS, WARNING_MS, FLASH_PERIOD_MS);
 
     ESP_LOGI(TAG, "turn %us, warning %us",
              (unsigned)(TURN_MS / 1000), (unsigned)(WARNING_MS / 1000));
 
-    cycle_output_t prev = {.current = CYCLE_NONE, .next = CYCLE_NONE, .show = CYCLE_NONE};
+    cycle_output_t prev = {.current = CYCLE_NONE, .next = CYCLE_NONE};
     uint8_t prev_switches = 0;
     int64_t last_us = esp_timer_get_time();
     TickType_t wake = xTaskGetTickCount();
@@ -159,14 +159,21 @@ void app_main(void)
             ESP_LOGI(TAG, "warning: %s is next", colour_name(out.next));
         }
 
-        if (out.show != prev.show) {
-            /* Going into a flash, or back out of one to the same turn, is quick.
-             * Everything else is a normal crossfade. */
-            bool flash_edge = out.flash || (prev.flash && out.current == prev.current);
-            const lights_colour_t *target = out.show == CYCLE_NONE ? &s_off : &s_colours[out.show];
-            lights_fade_to(target, flash_edge ? FLASH_FADE_MS : FADE_MS);
+        const lights_colour_t *current =
+            out.current == CYCLE_NONE ? &s_off : &s_colours[out.current];
+        if (out.flash) {
+            /* Warning flash: jump straight to the next colour and hold it for
+             * this tick, then ramp back to the current colour until the next
+             * flash (or the turn change) takes over. */
+            lights_fade_to(&s_colours[out.next], 0);
+            lights_tick(0);
+            lights_fade_to(current, FLASH_PERIOD_MS);
+        } else {
+            if (out.current != prev.current) {
+                lights_fade_to(current, FADE_MS);
+            }
+            lights_tick(dt_ms);
         }
-        lights_tick(dt_ms);
 
         prev = out;
         prev_switches = switches;

@@ -17,23 +17,24 @@ typedef struct {
     uint32_t turn_ms;        /* full length of a turn, including the warning */
     uint32_t warn_ms;        /* warning window at the end of a turn */
     uint32_t flash_period_ms; /* one warning flash per this period */
-    uint32_t flash_on_ms;    /* how long each flash shows the next colour */
 
     int current;             /* colour whose turn it is, or CYCLE_NONE */
     uint32_t elapsed_ms;     /* time into the current turn */
     uint8_t enabled;         /* switch mask seen on the previous update */
+    uint32_t flashes;        /* warning flashes fired so far this turn */
 } cycle_t;
 
 typedef struct {
     int current;   /* colour whose turn it is, or CYCLE_NONE if all off */
     int next;      /* colour that follows, or CYCLE_NONE if not cycling */
     bool warning;  /* in the warning window at the end of the turn */
-    bool flash;    /* a warning flash is on right now */
-    int show;      /* colour to display now: next during a flash, else current */
+    bool flash;    /* a warning flash starts now: true for one update per
+                    * flash period. Jump to `next`, then ramp back to
+                    * `current`. */
 } cycle_output_t;
 
 void cycle_init(cycle_t *c, uint32_t turn_ms, uint32_t warn_ms,
-                uint32_t flash_period_ms, uint32_t flash_on_ms);
+                uint32_t flash_period_ms);
 
 /*
  * Advance by dt_ms with the given switch mask (bit i set = colour i enabled).

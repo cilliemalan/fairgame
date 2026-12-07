@@ -34,10 +34,9 @@
 /* Timing. Turn and warning lengths come from menuconfig ("Fair Game"). */
 #define TURN_MS          (CONFIG_FAIRGAME_TURN_SECONDS * 1000u)
 #define WARNING_MS       (CONFIG_FAIRGAME_WARNING_SECONDS * 1000u)
-#define FLASH_PERIOD_MS  1000u  /* one warning flash per second */
-#define FLASH_ON_MS      150u   /* how long a flash shows the next colour */
+#define FLASH_PERIOD_MS  1000u  /* one warning flash per second: jumps to the
+                                 * next colour, then ramps back over this long */
 #define FADE_MS          1000u  /* colour change, fade on, fade off */
-#define FLASH_FADE_MS    30u    /* ramp in and out of a warning flash */
 #define RAINBOW_MS       1000u  /* power-up rainbow sweep; 0 disables it */
 
 #define TICK_MS          10u    /* main loop period */

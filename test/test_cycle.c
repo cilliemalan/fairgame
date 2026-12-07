@@ -12,7 +12,6 @@ enum { RED, GREEN, BLUE, YELLOW };
 #define TURN   300000u
 #define WARN   10000u
 #define PERIOD 1000u
-#define FLASH  150u
 #define TICK   10u
 
 #define CHECK(cond)                                                        \
@@ -27,7 +26,7 @@ static cycle_t c;
 
 static void setup(void)
 {
-    cycle_init(&c, TURN, WARN, PERIOD, FLASH);
+    cycle_init(&c, TURN, WARN, PERIOD);
 }
 
 /* Run for `ms` with the given switches, in TICK steps; return the last output. */
@@ -45,7 +44,7 @@ static void test_none_is_off(void)
     setup();
     cycle_output_t o = run(0, 1000);
     CHECK(o.current == CYCLE_NONE);
-    CHECK(o.show == CYCLE_NONE);
+    CHECK(o.current == CYCLE_NONE);
     CHECK(o.next == CYCLE_NONE);
     CHECK(!o.warning);
 }
@@ -55,7 +54,7 @@ static void test_single_holds_forever(void)
     setup();
     cycle_output_t o = run(B, 3 * TURN);
     CHECK(o.current == BLUE);
-    CHECK(o.show == BLUE);
+    CHECK(o.current == BLUE);
     CHECK(o.next == CYCLE_NONE);
     CHECK(!o.warning);
 
@@ -64,7 +63,7 @@ static void test_single_holds_forever(void)
     cycle_update(&c, B, 0);
     for (uint32_t t = 0; t < 2 * TURN; t += TICK) {
         o = cycle_update(&c, B, TICK);
-        CHECK(o.show == BLUE && !o.warning && !o.flash);
+        CHECK(o.current == BLUE && !o.warning && !o.flash);
     }
 }
 
@@ -158,32 +157,22 @@ static void test_warning_window_and_flashes(void)
 {
     setup();
     cycle_output_t o = run(R | G, TURN - WARN - TICK);
-    CHECK(!o.warning && o.show == RED);
+    CHECK(!o.warning && o.current == RED);
 
-    /* Exactly ten flashes of the next colour, one per second, 150 ms each. */
+    /* Exactly ten flashes, one update long each, at the start of each second. */
     int flashes = 0;
-    int flash_ticks = 0;
-    bool was_flash = false;
     for (uint32_t t = 0; t < WARN; t += TICK) {
         o = cycle_update(&c, R | G, TICK);
         CHECK(o.current == RED);
         CHECK(o.warning);
         CHECK(o.next == GREEN);
-        CHECK(o.show == (o.flash ? GREEN : RED));
-        if (o.flash) {
-            flash_ticks++;
-            if (!was_flash) {
-                flashes++;
-            }
-        }
-        was_flash = o.flash;
+        CHECK(o.flash == (t % PERIOD == 0));
+        flashes += o.flash;
     }
     CHECK(flashes == 10);
-    CHECK(flash_ticks == 10 * (int)(FLASH / TICK));
-    CHECK(!was_flash);               /* last flash is over before the change */
 
     o = cycle_update(&c, R | G, TICK);
-    CHECK(o.current == GREEN && !o.warning && o.show == GREEN);
+    CHECK(o.current == GREEN && !o.warning && !o.flash);
 }
 
 static void test_warning_follows_changed_next(void)
@@ -194,13 +183,14 @@ static void test_warning_follows_changed_next(void)
     cycle_output_t o = run(R | B, 0); /* green off: next becomes blue */
     CHECK(o.current == RED && o.warning && o.next == BLUE);
 
-    bool saw_blue = false;
+    /* The flashes that follow point at blue. */
+    int flashes = 0;
     for (uint32_t t = 0; t < 2000; t += TICK) {
         o = cycle_update(&c, R | B, TICK);
-        CHECK(o.show == RED || o.show == BLUE);
-        saw_blue |= o.show == BLUE;
+        CHECK(o.current == RED && o.next == BLUE);
+        flashes += o.flash;
     }
-    CHECK(saw_blue);
+    CHECK(flashes == 2);
     CHECK(run(R | B, WARN).current == BLUE);
 }
 
@@ -209,7 +199,7 @@ static void test_warning_cancels_with_one_left(void)
     setup();
     run(R | G, TURN - WARN / 2);
     cycle_output_t o = run(R, 0);
-    CHECK(o.current == RED && !o.warning && !o.flash && o.show == RED);
+    CHECK(o.current == RED && !o.warning && !o.flash && o.current == RED);
     o = run(R, TURN);
     CHECK(o.current == RED && !o.warning);
 }
@@ -219,18 +209,18 @@ static void test_current_off_during_warning(void)
     setup();
     run(R | G | B, TURN - WARN / 2);
     cycle_output_t o = run(G | B, 0);
-    CHECK(o.current == GREEN && !o.warning && !o.flash && o.show == GREEN);
+    CHECK(o.current == GREEN && !o.warning && !o.flash && o.current == GREEN);
     CHECK(run(G | B, TURN - WARN - TICK).warning == false);
     CHECK(run(G | B, TICK).warning == true);
 }
 
 static void test_warning_disabled(void)
 {
-    cycle_init(&c, TURN, 0, PERIOD, FLASH);
+    cycle_init(&c, TURN, 0, PERIOD);
     cycle_update(&c, R | G, 0);
     for (uint32_t t = 0; t < TURN - TICK; t += TICK) {
         cycle_output_t o = cycle_update(&c, R | G, TICK);
-        CHECK(!o.warning && !o.flash && o.show == RED);
+        CHECK(!o.warning && !o.flash && o.current == RED);
     }
     CHECK(run(R | G, TICK).current == GREEN);
 }
