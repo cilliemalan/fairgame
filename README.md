@@ -1,69 +1,59 @@
-| Supported Targets | ESP32 | ESP32-C2 | ESP32-C3 | ESP32-C5 | ESP32-C6 | ESP32-C61 | ESP32-H2 | ESP32-H21 | ESP32-H4 | ESP32-P4 | ESP32-S2 | ESP32-S3 | ESP32-S31 |
-| ----------------- | ----- | -------- | -------- | -------- | -------- | --------- | -------- | --------- | -------- | -------- | -------- | -------- | --------- |
+# Fair Game
 
-# Blink Example
+Firmware for the Fair Game board (ESP32-WROOM-32E driving a four-channel
+R/G/B/W light through MOSFETs). Four toggle switches choose which colours
+take turns on the light: red, green, blue and yellow.
 
-(See the README.md file in the upper level 'examples' directory for more information about examples.)
+## Behaviour
 
-This example demonstrates how to blink a LED by using the GPIO driver or using the [led_strip](https://components.espressif.com/component/espressif/led_strip) library if the LED is addressable e.g. [WS2812](https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf). The `led_strip` library is installed via [component manager](main/idf_component.yml).
+| Switches on | Light |
+| ----------- | ----- |
+| None        | Off |
+| One         | That colour, steadily |
+| Two or more | Cycles red → green → blue → yellow (skipping colours that are off), 5 minutes each |
 
-## How to Use Example
+- For the last 10 seconds of a turn the light flashes the next colour once a
+  second, then crossfades to it.
+- Switching off the colour that is currently showing moves straight to the
+  next colour, which gets a full turn.
+- Switching other colours on or off does not disturb the current turn.
+- Going from one switch to two keeps the current colour and starts a full turn.
+- All changes fade (1 second). Nothing is remembered across power cycles.
 
-Before project configuration and build, be sure to set the correct chip target using `idf.py set-target <chip_name>`.
+## Wiring
 
-### Hardware Required
+Each switch connects its pin to GND when on (internal pull-ups are used).
+All four are on header H2, next to the GND on H2 pin 7.
 
-* A development board with normal LED or addressable LED on-board (e.g., ESP32-S3-DevKitC, ESP32-C6-DevKitC etc.)
-* A USB cable for Power supply and programming
+| Colour | GPIO | H2 pin |
+| ------ | ---- | ------ |
+| Red    | IO19 | 8  |
+| Green  | IO18 | 9  |
+| Blue   | IO17 | 11 |
+| Yellow | IO16 | 12 |
 
-See [Development Boards](https://www.espressif.com/en/products/devkits) for more information about it.
+Light outputs (already on the board): red IO26, green IO27, blue IO25,
+white IO14.
 
-### Configure the Project
+## Tweaking
 
-Open the project configuration menu (`idf.py menuconfig`).
+- `main/config.h`: pins, the `{R, G, B, W}` mix for each colour (yellow is
+  red + green by default; white is unused), fade and flash timings.
+- `idf.py menuconfig` → **Fair Game**: turn length and warning length. Set the
+  turn to something like 20 seconds for bench testing.
 
-In the `Example Configuration` menu:
+## Build and flash
 
-* Select the LED type in the `Blink LED type` option.
-  * Use `GPIO` for regular LED
-  * Use `LED strip` for addressable LED
-* If the LED type is `LED strip`, select the backend peripheral
-  * `RMT` is only available for ESP targets with RMT peripheral supported
-  * `SPI` is available for all ESP targets
-* Set the GPIO number used for the signal in the `Blink GPIO number` option.
-* Set the blinking period in the `Blink period in ms` option.
-
-### Build and Flash
-
-Run `idf.py -p PORT flash monitor` to build, flash and monitor the project.
-
-(To exit the serial monitor, type ``Ctrl-]``.)
-
-See the [Getting Started Guide](https://docs.espressif.com/projects/esp-idf/en/latest/get-started/index.html) for full steps to configure and use ESP-IDF to build projects.
-
-## Example Output
-
-As you run the example, you will see the LED blinking, according to the previously defined period. For the addressable LED, you can also change the LED color by setting the `led_strip_set_pixel(led_strip, 0, 16, 16, 16);` (LED Strip, Pixel Number, Red, Green, Blue) with values from 0 to 255 in the [source file](main/blink_example_main.c).
-
-```text
-I (315) example: Example configured to blink addressable LED!
-I (325) example: Turning the LED OFF!
-I (1325) example: Turning the LED ON!
-I (2325) example: Turning the LED OFF!
-I (3325) example: Turning the LED ON!
-I (4325) example: Turning the LED OFF!
-I (5325) example: Turning the LED ON!
-I (6325) example: Turning the LED OFF!
-I (7325) example: Turning the LED ON!
-I (8325) example: Turning the LED OFF!
+```sh
+idf.py build
+idf.py -p PORT flash monitor
 ```
 
-Note: The color order could be different according to the LED model.
+## Tests
 
-The pixel number indicates the pixel position in the LED strip. For a single LED, use 0.
+The cycle rules live in `main/cycle.c`, which has no ESP-IDF dependencies and
+is tested on the host:
 
-## Troubleshooting
-
-* If the LED isn't blinking, check the GPIO or the LED type selection in the `Example Configuration` menu.
-
-For any technical queries, please open an [issue](https://github.com/espressif/esp-idf/issues) on GitHub. We will get back to you soon.
+```sh
+cmake -S test -B test/build && cmake --build test/build && ./test/build/test_cycle
+```
